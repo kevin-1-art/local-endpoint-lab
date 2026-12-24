@@ -747,7 +747,6 @@ class AppHandler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     url = "http://%s:%s" % (HOST, PORT)
     print("Local Endpoint App: %s" % url)
-    print("Admin login: demo / demo (set LOCAL_APP_USERNAME and LOCAL_APP_PASSWORD to change)")
     threading.Thread(
         target=lambda: (threading.Event().wait(0.5), webbrowser.open(url)),
         daemon=True,

@@ -33,9 +33,6 @@ sh install.sh
 
 The packaged app starts an endpoint server on `http://127.0.0.1:8765`.
 
-- Default administrator: `demo`
-- Default password: `demo`
-
 Set your own credentials before starting the app:
 
 ```powershell
