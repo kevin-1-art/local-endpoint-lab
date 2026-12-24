@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local Endpoint Lab</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0c111b; color: #e8edf7; }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 38px 24px; }
+    header, .toolbar, .response-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    header { margin-bottom: 26px; }
+    .eyebrow { color: #8d9bb5; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 6px 0 0; font-size: 28px; }
+    h2 { margin: 0 0 8px; font-size: 18px; }
+    p { color: #9eacc5; line-height: 1.55; margin: 0 0 16px; }
+    .badge { border: 1px solid #25334b; border-radius: 999px; padding: 8px 12px; color: #9eacc5; font-size: 12px; }
+    .panel { background: #121a28; border: 1px solid #202c40; border-radius: 16px; padding: 21px; box-shadow: 0 18px 50px #0003; }
+    .login-panel { max-width: 440px; margin: 60px auto; }
+    .workspace { display: none; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+    .field-row { display: grid; grid-template-columns: minmax(110px, .7fr) minmax(0, 1.3fr); gap: 12px; }
+    .field-row.equal { grid-template-columns: 1fr 1fr; }
+    label { display: block; color: #bac6d9; font-size: 12px; margin: 14px 0 6px; }
+    input, select, textarea { width: 100%; color: #e8edf7; background: #0c1320; border: 1px solid #2a3850; border-radius: 9px; padding: 10px 11px; font: inherit; outline: none; }
+    input:focus, select:focus, textarea:focus { border-color: #708cff; }
+    textarea { min-height: 88px; resize: vertical; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    button { border: 0; border-radius: 9px; padding: 10px 13px; color: white; background: #526eff; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+    button:hover { background: #6981ff; }
+    button.secondary { color: #c4cde0; background: #202b3e; }
+    button.danger { color: #ffc1c1; background: #48232c; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .route-list { display: grid; gap: 9px; margin-top: 12px; }
+    .route { border: 1px solid #25334b; background: #0d1421; border-radius: 9px; padding: 11px 12px; }
+    .error { color: #ff9a9a; font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .success { color: #86e0b0; }
+    .hint { margin-top: 11px; padding: 10px 12px; border-radius: 8px; background: #0c1320; color: #8998b2; font-size: 12px; line-height: 1.5; }
+    .status { color: #9eacc5; font: 12px ui-monospace, monospace; text-align: right; }
+    .status.pass { color: #86e0b0; }
+    .status.fail { color: #ff9a9a; }
+    code { color: #c4cde0; font: 12px ui-monospace, monospace; }
+    pre { min-height: 180px; overflow: auto; margin: 12px 0 0; padding: 14px; border-radius: 10px; background: #090e17; color: #b7c8e8; font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+    .expected-line { margin-top: 10px; color: #9eacc5; font-size: 12px; line-height: 1.5; }
+    .section-title { margin-bottom: 14px; }
+    @media (max-width: 760px) { .shell { padding: 26px 15px; } .grid { grid-template-columns: 1fr; } header { align-items: flex-start; } .toolbar { align-items: flex-start; } .field-row, .field-row.equal { grid-template-columns: 1fr; gap: 0; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div><div class="eyebrow">Local development tool</div><h1>Endpoint Lab</h1></div>
+      <div class="badge">127.0.0.1 · Login required</div>
+    </header>
+
+    <section class="panel login-panel" id="loginPanel">
+      <h2>Sign in to Endpoint Lab</h2>
+      <p>Admins configure endpoints; viewers select one and enter the required information.</p>
+      <form id="loginForm">
+        <label for="username">Username</label>
+        <input id="username" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button style="width:100%;margin-top:18px" id="loginButton" type="submit">Sign in</button>
+        <div class="error" id="loginError" role="alert"></div>
+      </form>
+      <div class="hint">Default local admin: <code>demo</code> / <code>demo</code>. Set LOCAL_APP_USERNAME and LOCAL_APP_PASSWORD before launch to change them.</div>
+    </section>
+
+    <main class="workspace" id="workspace">
+      <div class="toolbar" style="margin-bottom:14px">
+        <p id="workspaceInfo" style="margin:0"></p>
+        <div class="button-row" style="align-items:center">
+          <span class="badge" id="currentUserBadge"></span>
+          <button class="secondary" id="logoutButton" type="button">Sign out</button>
+        </div>
+      </div>
+      <div class="hint" id="configNotice" role="status" style="display:none;margin-bottom:14px"></div>
+
+      <section class="panel" id="viewerEndpointPanel" style="display:none;margin-bottom:16px">
+        <h2>Select an endpoint</h2>
+        <p>Choose one endpoint to display its inputs.</p>
+        <label for="viewerEndpointSelect">Endpoint</label>
+        <select id="viewerEndpointSelect">
+          <option value="">Select an endpoint</option>
+        </select>
+      </section>
+
+      <section class="panel" id="registeredDocumentsPanel" style="margin-bottom:16px">
+        <div class="toolbar section-title">
+          <div>
+            <h2>Get all documents</h2>
+            <p style="margin:0">Live GET to the URSB registered-documents endpoint (page size 150).</p>
+          </div>
+          <div class="badge">Bearer token required · Token is not saved</div>
+        </div>
+        <div class="field-row equal">
+          <div>
+            <label for="documentsBrn">BRN (sent on every request)</label>
+            <input id="documentsBrn" value="80034652934894" autocomplete="off">
+          </div>
+          <div>
+            <label for="documentsToken">Bearer token</label>
+            <input id="documentsToken" type="password" autocomplete="off" placeholder="Paste a currently valid token">
+          </div>
+        </div>
+        <div class="button-row" style="margin-top:14px">
+          <button id="getDocumentsButton" type="button">Get all documents</button>
+          <button class="secondary" id="clearTokenButton" type="button">Clear token</button>
+          <span class="status" id="documentsStatus">Ready</span>
+        </div>
+        <pre id="documentsResponse">Enter a valid bearer token and BRN, then run the GET request.</pre>
+      </section>
+
+      <section class="panel" id="clientDocumentPanel" style="margin-bottom:16px">
+        <div class="toolbar section-title">
+          <div>
+            <h2>View all documents</h2>
+            <p style="margin:0">Fetch the client document using its signing code. No URSB bearer token is sent.</p>
+          </div>
+          <div class="badge">Signing code only · Not saved</div>
+        </div>
+        <label for="signingCode">Signing code</label>
+        <input id="signingCode" type="password" autocomplete="off" placeholder="Enter signing code">
+        <div class="button-row" style="margin-top:14px">
+          <button id="viewClientDocumentButton" type="button">View document</button>
+          <button class="secondary" id="clearSigningCodeButton" type="button">Clear code</button>
+          <span class="status" id="clientDocumentStatus">Ready</span>
+        </div>
+        <pre id="clientDocumentResponse" style="display:none"></pre>
+        <div id="clientDocumentPreview" style="display:none">
+          <iframe id="clientDocumentFrame" title="Retrieved client document" style="width:100%;height:650px;border:1px solid #2a3850;border-radius:9px;background:#fff"></iframe>
+          <a id="clientDocumentDownload" style="display:inline-block;margin-top:10px;color:#9eb3ff" target="_blank" rel="noopener">Open or download returned file</a>
+        </div>
+      </section>
+
+      <section class="panel" id="paymentConfirmationPanel" style="margin-bottom:16px">
+        <div class="toolbar section-title">
+          <div>
+            <h2>Payment confirmation</h2>
+            <p style="margin:0">POST the PRN to the URSB transactions endpoint.</p>
+          </div>
+          <div class="badge">PRN and bearer token required · Token is not saved</div>
+        </div>
+        <div class="field-row equal">
+          <div>
+            <label for="paymentPrn">PRN</label>
+            <input id="paymentPrn" value="2270010891810" inputmode="numeric" autocomplete="off">
+          </div>
+          <div>
+            <label for="paymentToken">Bearer token</label>
+            <input id="paymentToken" type="password" autocomplete="off" placeholder="Paste a currently valid token">
+          </div>
+        </div>
+        <div class="button-row" style="margin-top:14px">
+          <button id="paymentConfirmButton" type="button">Confirm payment</button>
+          <button class="secondary" id="clearPaymentTokenButton" type="button">Clear token</button>
+          <span class="status" id="paymentStatus">Ready</span>
+        </div>
+        <pre id="paymentResponse">Enter a PRN and bearer token to check payment confirmation.</pre>
+      </section>
+
+      <section class="panel" id="endpointConfigPanel">
+        <div class="toolbar section-title">
+          <div><h2>Endpoint configuration</h2><p style="margin:0">Name the route, list required headers, and set its expected response.</p></div>
+          <div class="button-row">
+            <button class="secondary" id="newButton" type="button">New endpoint</button>
+            <button class="danger" id="deleteButton" type="button">Delete</button>
+            <button id="saveButton" type="button">Save configuration</button>
+          </div>
+        </div>
+        <label for="endpointSelect">Configured endpoints</label>
+        <select id="endpointSelect"></select>
+        <div class="field-row">
+          <div>
+            <label for="endpointName">Endpoint name</label>
+            <input id="endpointName" placeholder="Customer lookup">
+          </div>
+          <div>
+            <label for="expectedName">Expected result name</label>
+            <input id="expectedName" placeholder="Customer record returned">
+          </div>
+        </div>
+        <div class="field-row equal">
+          <div>
+            <label for="endpointMethod">Method</label>
+            <select id="endpointMethod">
+              <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+            </select>
+          </div>
+          <div>
+            <label for="endpointPath">Local path</label>
+            <input id="endpointPath" placeholder="/api/customers">
+          </div>
+        </div>
+        <label for="requiredHeaders">Required header names (JSON list)</label>
+        <textarea id="requiredHeaders" spellcheck="false" placeholder='["X-Api-Key","Authorization"]'>[]</textarea>
+        <div class="field-row equal">
+          <div>
+            <label for="expectedStatus">Expected HTTP status</label>
+            <input id="expectedStatus" type="number" min="200" max="599" value="200">
+          </div>
+          <div>
+            <label for="expectedBody">Expected response JSON</label>
+            <textarea id="expectedBody" spellcheck="false">{"ok":true}</textarea>
+          </div>
+        </div>
+        <div class="error" id="configMessage" role="status"></div>
+      </section>
+
+      <section class="panel" id="userManagementPanel" style="display:none;margin-top:16px">
+        <div class="section-title">
+          <h2>Viewer accounts</h2>
+          <p style="margin:0">Create individual read-only users. Passwords are stored as salted hashes.</p>
+        </div>
+        <form id="createUserForm" class="field-row">
+          <div>
+            <label for="newUsername">Username</label>
+            <input id="newUsername" autocomplete="off" minlength="3" maxlength="32" required>
+          </div>
+          <div>
+            <label for="newUserPassword">Temporary password (12+ characters)</label>
+            <input id="newUserPassword" type="password" autocomplete="new-password" minlength="12" required>
+          </div>
+          <div style="align-self:end">
+            <button type="submit" id="createUserButton">Create viewer</button>
+          </div>
+        </form>
+        <div class="error" id="userMessage" role="status"></div>
+        <div id="viewerUserList" class="route-list"></div>
+      </section>
+
+      <div class="grid" id="customEndpointRunnerPanel">
+        <section class="panel">
+          <h2>Run selected endpoint</h2>
+          <p>Select a configured endpoint and provide the required headers or request body.</p>
+          <div id="runnerEndpointSelector">
+            <label for="runEndpointSelect">Endpoint</label>
+            <select id="runEndpointSelect"></select>
+          </div>
+          <div id="runEndpointDetails" class="hint">Choose an endpoint to see its required information.</div>
+          <div id="requestHeaderFields"></div>
+          <label for="requestBody">Request body (JSON, when needed)</label>
+          <textarea id="requestBody" spellcheck="false">{}</textarea>
+          <button id="runButton" type="button" style="width:100%;margin-top:14px">Run endpoint</button>
+        </section>
+        <section class="panel">
+          <div class="response-head">
+            <div><h2 style="margin:0">Result</h2><div class="expected-line" id="expectedSummary">Select an endpoint to see its expected result.</div></div>
+            <div class="status" id="responseStatus">Ready</div>
+          </div>
+          <pre id="responseBody">Run an endpoint to see the response and result check.</pre>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script>
+    const loginPanel = document.getElementById("loginPanel");
+    const workspace = document.getElementById("workspace");
+    const loginError = document.getElementById("loginError");
+    const configMessage = document.getElementById("configMessage");
+    const responseStatus = document.getElementById("responseStatus");
+    const responseBody = document.getElementById("responseBody");
+    const endpointSelect = document.getElementById("endpointSelect");
+    const runEndpointSelect = document.getElementById("runEndpointSelect");
+    const viewerEndpointSelect = document.getElementById("viewerEndpointSelect");
+    let endpoints = [];
+    let selectedIndex = -1;
+    let runIndex = -1;
+    let currentRole = null;
+    let observedRevision = null;
+    let revisionTimer = null;
+    let clientDocumentObjectUrl = null;
+
+    function showWorkspace(authenticated) {
+      loginPanel.style.display = authenticated ? "none" : "block";
+      workspace.style.display = authenticated ? "block" : "none";
+      if (!authenticated) {
+        document.getElementById("password").value = "";
+        document.getElementById("documentsToken").value = "";
+        document.getElementById("signingCode").value = "";
+        document.getElementById("paymentToken").value = "";
+        clearClientDocumentPreview();
+        if (revisionTimer) window.clearInterval(revisionTimer);
+        revisionTimer = null;
+        currentRole = null;
+      }
+    }
+
+    function configureRoleInterface() {
+      const isAdmin = currentRole === "admin";
+      document.getElementById("viewerEndpointPanel").style.display = isAdmin ? "none" : "block";
+      document.getElementById("registeredDocumentsPanel").style.display = isAdmin ? "block" : "none";
+      document.getElementById("clientDocumentPanel").style.display = isAdmin ? "block" : "none";
+      document.getElementById("paymentConfirmationPanel").style.display = isAdmin ? "block" : "none";
+      document.getElementById("endpointConfigPanel").style.display = isAdmin ? "block" : "none";
+      document.getElementById("userManagementPanel").style.display = isAdmin ? "block" : "none";
+      document.getElementById("runnerEndpointSelector").style.display = isAdmin ? "block" : "none";
+      document.getElementById("customEndpointRunnerPanel").style.display = isAdmin ? "grid" : "none";
+      document.getElementById("workspaceInfo").textContent = isAdmin
+        ? "Manage endpoint definitions and viewer accounts. Endpoint changes are saved locally."
+        : "Choose a configured endpoint or use one of the available document integrations.";
+      document.getElementById("currentUserBadge").textContent =
+        document.getElementById("currentUserBadge").dataset.username + " · " + (isAdmin ? "Admin" : "Viewer");
+    }
+
+    function showConfigNotice(message) {
+      const notice = document.getElementById("configNotice");
+      notice.textContent = message;
+      notice.style.display = "block";
+    }
+
+    async function request(url, options) {
+      return fetch(url, { credentials: "same-origin", ...options });
+    }
+
+    function selectedEndpoint() {
+      return endpoints[selectedIndex] || null;
+    }
+
+    function selectedRunEndpoint() {
+      return endpoints[runIndex] || null;
+    }
+
+    function setMessage(message, isError) {
+      configMessage.textContent = message;
+      configMessage.className = isError ? "error" : "error success";
+    }
+
+    function fillForm(endpoint) {
+      document.getElementById("endpointName").value = endpoint.name || "";
+      document.getElementById("expectedName").value = endpoint.expectedName || "";
+      document.getElementById("endpointMethod").value = endpoint.method || "GET";
+      document.getElementById("endpointPath").value = endpoint.path || "/api/new-endpoint";
+      document.getElementById("requiredHeaders").value = JSON.stringify(endpoint.requiredHeaders || [], null, 2);
+      document.getElementById("expectedStatus").value = endpoint.expectedStatus || 200;
+      document.getElementById("expectedBody").value = JSON.stringify(
+        endpoint.expectedBody === undefined ? {} : endpoint.expectedBody, null, 2
+      );
+      document.getElementById("requestBody").value = "{}";
+      setMessage("", false);
+      renderRunnerEndpoints(selectedIndex);
+    }
+
+    function renderRequestHeaderFields(endpoint) {
+      const container = document.getElementById("requestHeaderFields");
+      container.replaceChildren();
+      (endpoint.requiredHeaders || []).forEach((name, index) => {
+        const label = document.createElement("label");
+        label.htmlFor = "requestHeader" + index;
+        label.textContent = name;
+        const input = document.createElement("input");
+        input.id = label.htmlFor;
+        input.dataset.headerName = name;
+        input.required = true;
+        input.autocomplete = "off";
+        input.type = /authorization|token|key|secret/i.test(name) ? "password" : "text";
+        container.append(label, input);
+      });
+    }
+
+    function renderRunnerEndpoints(index) {
+      runEndpointSelect.replaceChildren();
+      endpoints.forEach((endpoint, itemIndex) => {
+        const option = document.createElement("option");
+        option.value = String(itemIndex);
+        option.textContent = endpoint.name + " — " + endpoint.method + " " + endpoint.path;
+        runEndpointSelect.appendChild(option);
+      });
+      runIndex = endpoints.length ? Math.max(0, Math.min(index, endpoints.length - 1)) : -1;
+      if (runIndex >= 0) {
+        runEndpointSelect.value = String(runIndex);
+        const endpoint = selectedRunEndpoint();
+        renderRequestHeaderFields(endpoint);
+        document.getElementById("runEndpointDetails").textContent =
+          endpoint.requiredHeaders.length
+            ? "Required headers: " + endpoint.requiredHeaders.join(", ")
+            : "No additional headers required.";
+        document.getElementById("expectedSummary").textContent =
+          endpoint.expectedName ? "Expected result: " + endpoint.expectedName : "Run this endpoint to view its response.";
+      } else {
+        document.getElementById("runEndpointDetails").textContent = "No endpoints are configured yet.";
+        document.getElementById("expectedSummary").textContent = "Ask the admin to configure an endpoint.";
+        renderRequestHeaderFields({});
+      }
+      responseStatus.textContent = "Ready";
+      responseStatus.className = "status";
+      responseBody.textContent = "Run an endpoint to see its response.";
+    }
+
+    function selectViewerEndpoint(value) {
+      document.getElementById("registeredDocumentsPanel").style.display = "none";
+      document.getElementById("clientDocumentPanel").style.display = "none";
+      document.getElementById("paymentConfirmationPanel").style.display = "none";
+      document.getElementById("customEndpointRunnerPanel").style.display = "none";
+      if (value === "integration:registered-documents") {
+        document.getElementById("registeredDocumentsPanel").style.display = "block";
+      } else if (value === "integration:client-document") {
+        document.getElementById("clientDocumentPanel").style.display = "block";
+      } else if (value === "integration:payment-confirmation") {
+        document.getElementById("paymentConfirmationPanel").style.display = "block";
+      } else if (value.startsWith("endpoint:")) {
+        const index = Number(value.slice("endpoint:".length));
+        if (Number.isInteger(index) && endpoints[index]) {
+          renderRunnerEndpoints(index);
+          document.getElementById("customEndpointRunnerPanel").style.display = "grid";
+        }
+      }
+    }
+
+    function renderViewerEndpointOptions() {
+      const previous = viewerEndpointSelect.value;
+      viewerEndpointSelect.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Select an endpoint";
+      viewerEndpointSelect.appendChild(placeholder);
+      [
+        ["integration:registered-documents", "Get all documents"],
+        ["integration:client-document", "View all documents"],
+        ["integration:payment-confirmation", "Payment confirmation"]
+      ].forEach(([value, name]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = name;
+        viewerEndpointSelect.appendChild(option);
+      });
+      endpoints.forEach((endpoint, index) => {
+        const option = document.createElement("option");
+        option.value = "endpoint:" + index;
+        option.textContent = endpoint.name;
+        viewerEndpointSelect.appendChild(option);
+      });
+      const canRestoreSelection = [...viewerEndpointSelect.options].some((option) => option.value === previous);
+      viewerEndpointSelect.value = canRestoreSelection ? previous : "";
+      selectViewerEndpoint(viewerEndpointSelect.value);
+    }
+
+    function renderEndpoints(index) {
+      endpointSelect.replaceChildren();
+      endpoints.forEach((endpoint, itemIndex) => {
+        const option = document.createElement("option");
+        option.value = String(itemIndex);
+        option.textContent = endpoint.name + " — " + endpoint.method + " " + endpoint.path;
+        endpointSelect.appendChild(option);
+      });
+      selectedIndex = endpoints.length ? Math.max(0, Math.min(index, endpoints.length - 1)) : -1;
+      if (selectedIndex >= 0) {
+        endpointSelect.value = String(selectedIndex);
+        fillForm(selectedEndpoint());
+      } else {
+        fillForm({});
+      }
+      document.getElementById("deleteButton").disabled = selectedIndex < 0;
+    }
+
+    async function loadEndpoints() {
+      const adminMode = currentRole === "admin";
+      const response = await request(adminMode ? "/api/admin/endpoints" : "/api/endpoints");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load endpoint configuration");
+      endpoints = data.endpoints;
+      if (adminMode) renderEndpoints(Math.max(0, Math.min(selectedIndex, endpoints.length - 1)));
+      else renderViewerEndpointOptions();
+    }
+
+    async function loadUsers() {
+      const response = await request("/api/admin/users");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load viewer accounts");
+      const list = document.getElementById("viewerUserList");
+      list.replaceChildren();
+      data.users.forEach((username) => {
+        const row = document.createElement("div");
+        row.className = "route toolbar";
+        const label = document.createElement("span");
+        label.textContent = username;
+        const button = document.createElement("button");
+        button.className = "danger";
+        button.type = "button";
+        button.textContent = "Remove";
+        button.dataset.username = username;
+        row.append(label, button);
+        list.appendChild(row);
+      });
+    }
+
+    function readForm() {
+      let requiredHeaders;
+      let expectedBody;
+      try {
+        requiredHeaders = JSON.parse(document.getElementById("requiredHeaders").value);
+        expectedBody = JSON.parse(document.getElementById("expectedBody").value);
+      } catch {
+        throw new Error("Required header names and expected response must contain valid JSON.");
+      }
+      if (!Array.isArray(requiredHeaders) || requiredHeaders.some((name) => typeof name !== "string")) {
+        throw new Error("Required headers must be a JSON list of header names.");
+      }
+      return {
+        name: document.getElementById("endpointName").value.trim(),
+        expectedName: document.getElementById("expectedName").value.trim(),
+        method: document.getElementById("endpointMethod").value,
+        path: document.getElementById("endpointPath").value.trim(),
+        requiredHeaders,
+        expectedStatus: Number(document.getElementById("expectedStatus").value),
+        expectedBody
+      };
+    }
+
+    async function persistEndpoints() {
+      const response = await request("/api/admin/endpoints", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoints })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save configuration");
+      endpoints = data.endpoints;
+      observedRevision = data.revision;
+    }
+
+    async function readConfigRevision() {
+      const response = await request("/api/config-revision");
+      const data = await response.json();
+      if (!response.ok) {
+        const error = new Error(data.error || "Could not check endpoint updates");
+        error.status = response.status;
+        throw error;
+      }
+      return data.revision;
+    }
+
+    function startRevisionPolling() {
+      if (revisionTimer) window.clearInterval(revisionTimer);
+      revisionTimer = window.setInterval(async () => {
+        if (!currentRole) return;
+        try {
+          const revision = await readConfigRevision();
+          if (revision === observedRevision) return;
+          observedRevision = revision;
+          if (currentRole === "viewer") await loadEndpoints();
+          showConfigNotice("The admin updated endpoint configuration. Your session is still active.");
+        } catch (error) {
+          if (error.status === 401) {
+            showWorkspace(false);
+            return;
+          }
+          showConfigNotice(error.message || "Could not check for endpoint updates.");
+        }
+      }, 4000);
+    }
+
+    async function enterWorkspace(identity) {
+      currentRole = identity.role;
+      document.getElementById("currentUserBadge").dataset.username = identity.username;
+      document.getElementById("configNotice").style.display = "none";
+      configureRoleInterface();
+      showWorkspace(true);
+      await loadEndpoints();
+      if (currentRole === "admin") await loadUsers();
+      observedRevision = await readConfigRevision();
+      startRevisionPolling();
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = document.getElementById("loginButton");
+      button.disabled = true;
+      loginError.textContent = "";
+      try {
+        const response = await request("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("username").value,
+            password: document.getElementById("password").value
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Sign in failed");
+        await enterWorkspace(data);
+      } catch (error) {
+        showWorkspace(false);
+        loginError.textContent = error.message || "Could not connect to the local app.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("logoutButton").addEventListener("click", async () => {
+      await request("/api/logout", { method: "POST" });
+      document.getElementById("documentsToken").value = "";
+      document.getElementById("signingCode").value = "";
+      document.getElementById("paymentToken").value = "";
+      clearClientDocumentPreview();
+      document.getElementById("currentUserBadge").dataset.username = "";
+      document.getElementById("configNotice").style.display = "none";
+      showWorkspace(false);
+    });
+
+    document.getElementById("createUserForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const message = document.getElementById("userMessage");
+      const button = document.getElementById("createUserButton");
+      button.disabled = true;
+      message.textContent = "";
+      try {
+        const response = await request("/api/admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("newUsername").value.trim(),
+            password: document.getElementById("newUserPassword").value
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not create viewer");
+        document.getElementById("newUsername").value = "";
+        document.getElementById("newUserPassword").value = "";
+        await loadUsers();
+        message.textContent = "Viewer account created.";
+        message.className = "error success";
+      } catch (error) {
+        message.textContent = error.message || "Could not create viewer account.";
+        message.className = "error";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("viewerUserList").addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-username]");
+      if (!button || !window.confirm("Remove viewer account " + button.dataset.username + "?")) return;
+      try {
+        const response = await request("/api/admin/users/" + encodeURIComponent(button.dataset.username), {
+          method: "DELETE"
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not remove viewer");
+        await loadUsers();
+        document.getElementById("userMessage").textContent = "Viewer account removed.";
+      } catch (error) {
+        document.getElementById("userMessage").textContent = error.message || "Could not remove viewer account.";
+      }
+    });
+
+    document.getElementById("clearTokenButton").addEventListener("click", () => {
+      document.getElementById("documentsToken").value = "";
+      document.getElementById("documentsStatus").textContent = "Token cleared";
+    });
+
+    document.getElementById("clearPaymentTokenButton").addEventListener("click", () => {
+      document.getElementById("paymentToken").value = "";
+      document.getElementById("paymentStatus").textContent = "Token cleared";
+    });
+
+    function clearClientDocumentPreview() {
+      if (clientDocumentObjectUrl) URL.revokeObjectURL(clientDocumentObjectUrl);
+      clientDocumentObjectUrl = null;
+      document.getElementById("clientDocumentPreview").style.display = "none";
+      document.getElementById("clientDocumentResponse").style.display = "none";
+      document.getElementById("clientDocumentFrame").removeAttribute("src");
+      document.getElementById("clientDocumentDownload").removeAttribute("href");
+    }
+
+    document.getElementById("clearSigningCodeButton").addEventListener("click", () => {
+      document.getElementById("signingCode").value = "";
+      clearClientDocumentPreview();
+      document.getElementById("clientDocumentStatus").textContent = "Code cleared";
+      document.getElementById("clientDocumentResponse").textContent = "";
+    });
+
+    document.getElementById("viewClientDocumentButton").addEventListener("click", async () => {
+      const signingCode = document.getElementById("signingCode").value.trim();
+      const button = document.getElementById("viewClientDocumentButton");
+      const status = document.getElementById("clientDocumentStatus");
+      const output = document.getElementById("clientDocumentResponse");
+      if (!signingCode) {
+        clearClientDocumentPreview();
+        status.textContent = "Signing code required";
+        status.className = "status fail";
+        output.textContent = "Enter a signing code to continue.";
+        output.style.display = "block";
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "Requesting…";
+      status.className = "status";
+      output.textContent = "";
+      output.style.display = "none";
+      clearClientDocumentPreview();
+      try {
+        const response = await request("/api/integrations/client-document", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "*/*" },
+          body: JSON.stringify({ signingCode })
+        });
+        const contentType = response.headers.get("Content-Type") || "application/octet-stream";
+        status.textContent = response.status + " " + response.statusText;
+        status.className = "status " + (response.ok ? "pass" : "fail");
+        if (response.ok && !contentType.startsWith("application/json") && !contentType.startsWith("text/")) {
+          const blob = await response.blob();
+          clientDocumentObjectUrl = URL.createObjectURL(blob);
+          document.getElementById("clientDocumentFrame").src = clientDocumentObjectUrl;
+          const download = document.getElementById("clientDocumentDownload");
+          download.href = clientDocumentObjectUrl;
+          download.download = "client-document";
+          document.getElementById("clientDocumentPreview").style.display = "block";
+        } else {
+          const text = await response.text();
+          let data;
+          try { data = JSON.parse(text); } catch { data = text; }
+          output.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+          output.style.display = "block";
+        }
+        if (response.status === 401 && output.textContent.indexOf("Please log in first") >= 0) showWorkspace(false);
+      } catch (error) {
+        status.textContent = "Request failed";
+        status.className = "status fail";
+        output.textContent = error.message || "Could not retrieve the document.";
+        output.style.display = "block";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("getDocumentsButton").addEventListener("click", async () => {
+      const brn = document.getElementById("documentsBrn").value.trim();
+      const token = document.getElementById("documentsToken").value.trim();
+      const button = document.getElementById("getDocumentsButton");
+      const status = document.getElementById("documentsStatus");
+      const output = document.getElementById("documentsResponse");
+      if (!brn && !token) {
+        status.textContent = "BRN and bearer token are required";
+        status.className = "status fail";
+        output.textContent = "BRN is required.\nBearer token is required.";
+        return;
+      }
+      if (!brn) {
+        status.textContent = "BRN is required";
+        status.className = "status fail";
+        output.textContent = "BRN is required.";
+        return;
+      }
+      if (!token) {
+        status.textContent = "Bearer token is required";
+        status.className = "status fail";
+        output.textContent = "Bearer token is required.";
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "Requesting…";
+      status.className = "status";
+      output.textContent = "Waiting for URSB…";
+      try {
+        const url = "/api/integrations/registered-documents?brn=" + encodeURIComponent(brn);
+        const response = await request(url, {
+          method: "GET",
+          headers: { "Authorization": "Bearer " + token, "Accept": "application/json" }
+        });
+        const text = await response.text();
+        let data;
+        try { data = JSON.parse(text); } catch { data = text; }
+        status.textContent = response.status + " " + response.statusText;
+        status.className = "status " + (response.ok ? "pass" : "fail");
+        output.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+        if (response.status === 401 && data && data.error === "Please log in first") showWorkspace(false);
+      } catch (error) {
+        status.textContent = "Request failed";
+        status.className = "status fail";
+        output.textContent = error.message || "Could not reach the local app.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("paymentConfirmButton").addEventListener("click", async () => {
+      const prn = document.getElementById("paymentPrn").value.trim();
+      const token = document.getElementById("paymentToken").value.trim();
+      const button = document.getElementById("paymentConfirmButton");
+      const status = document.getElementById("paymentStatus");
+      const output = document.getElementById("paymentResponse");
+      if (!prn && !token) {
+        status.textContent = "PRN and bearer token are required";
+        status.className = "status fail";
+        output.textContent = "PRN is required.\nBearer token is required.";
+        return;
+      }
+      if (!prn) {
+        status.textContent = "PRN is required";
+        status.className = "status fail";
+        output.textContent = "PRN is required.";
+        return;
+      }
+      if (!/^[0-9]{1,32}$/.test(prn)) {
+        status.textContent = "PRN is invalid";
+        status.className = "status fail";
+        output.textContent = "PRN must contain only digits.";
+        return;
+      }
+      if (!token) {
+        status.textContent = "Bearer token is required";
+        status.className = "status fail";
+        output.textContent = "Bearer token is required.";
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "Requesting…";
+      status.className = "status";
+      output.textContent = "Waiting for URSB…";
+      try {
+        const response = await request("/api/integrations/payment-confirmation", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + token,
+            "Accept": "application/json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ prn })
+        });
+        const text = await response.text();
+        let data;
+        try { data = JSON.parse(text); } catch { data = text; }
+        status.textContent = response.status + " " + response.statusText;
+        status.className = "status " + (response.ok ? "pass" : "fail");
+        output.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+        if (response.status === 401 && data && data.error === "Please log in first") showWorkspace(false);
+      } catch (error) {
+        status.textContent = "Request failed";
+        status.className = "status fail";
+        output.textContent = error.message || "Could not reach the local app.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    endpointSelect.addEventListener("change", () => {
+      selectedIndex = Number(endpointSelect.value);
+      fillForm(selectedEndpoint());
+    });
+
+    runEndpointSelect.addEventListener("change", () => {
+      runIndex = Number(runEndpointSelect.value);
+      renderRunnerEndpoints(runIndex);
+    });
+
+    viewerEndpointSelect.addEventListener("change", () => {
+      selectViewerEndpoint(viewerEndpointSelect.value);
+    });
+
+    document.getElementById("newButton").addEventListener("click", () => {
+      endpoints.push({
+        name: "New endpoint",
+        method: "GET",
+        path: "/api/new-endpoint",
+        expectedName: "Expected result",
+        requiredHeaders: [],
+        expectedStatus: 200,
+        expectedBody: { ok: true }
+      });
+      renderEndpoints(endpoints.length - 1);
+    });
+
+    document.getElementById("deleteButton").addEventListener("click", async () => {
+      if (selectedIndex < 0 || !window.confirm("Delete this endpoint configuration?")) return;
+      endpoints.splice(selectedIndex, 1);
+      try {
+        await persistEndpoints();
+        renderEndpoints(Math.max(0, selectedIndex - 1));
+        setMessage("Endpoint deleted.", false);
+      } catch (error) {
+        setMessage(error.message, true);
+      }
+    });
+
+    document.getElementById("saveButton").addEventListener("click", async () => {
+      try {
+        if (selectedIndex < 0) endpoints.push(readForm());
+        else endpoints[selectedIndex] = readForm();
+        await persistEndpoints();
+        renderEndpoints(selectedIndex);
+        setMessage("Configuration saved locally.", false);
+      } catch (error) {
+        setMessage(error.message || "Could not save configuration.", true);
+      }
+    });
+
+    document.getElementById("runButton").addEventListener("click", async () => {
+      const endpoint = selectedRunEndpoint();
+      if (!endpoint) {
+        responseStatus.textContent = "No endpoint selected";
+        responseStatus.className = "status fail";
+        return;
+      }
+      const button = document.getElementById("runButton");
+      button.disabled = true;
+      responseStatus.textContent = "Running…";
+      responseStatus.className = "status";
+      try {
+        const headers = {};
+        document.querySelectorAll("#requestHeaderFields input[data-header-name]").forEach((input) => {
+          if (!input.value.trim()) throw new Error("Enter a value for required header " + input.dataset.headerName);
+          headers[input.dataset.headerName] = input.value;
+        });
+        const options = { method: endpoint.method, headers };
+        if (["POST", "PUT", "PATCH"].includes(endpoint.method)) {
+          if (!Object.keys(options.headers).some((name) => name.toLowerCase() === "content-type")) {
+            options.headers["Content-Type"] = "application/json";
+          }
+          options.body = document.getElementById("requestBody").value;
+        }
+        const response = await request(endpoint.path, options);
+        const text = await response.text();
+        let actual;
+        try { actual = JSON.parse(text); } catch { actual = text; }
+        let passed = null;
+        if (currentRole === "admin" && Object.prototype.hasOwnProperty.call(endpoint, "expectedBody")) {
+          const expected = endpoint.expectedBody;
+          const expectedStatus = Number(endpoint.expectedStatus);
+          passed = response.status === expectedStatus &&
+            JSON.stringify(canonical(actual)) === JSON.stringify(canonical(expected));
+          responseBody.textContent = "Expected result: " + endpoint.expectedName +
+            "\nExpected HTTP " + expectedStatus + " and body:\n" + JSON.stringify(expected, null, 2) +
+            "\n\nActual response body:\n" + (typeof actual === "string" ? actual : JSON.stringify(actual, null, 2));
+        } else {
+          responseBody.textContent = typeof actual === "string" ? actual : JSON.stringify(actual, null, 2);
+        }
+        responseStatus.textContent = (passed === null ? "" : (passed ? "PASS · " : "FAIL · ")) +
+          response.status + " " + response.statusText;
+        responseStatus.className = "status " + (passed === null ? (response.ok ? "pass" : "fail") : (passed ? "pass" : "fail"));
+        if (response.status === 401) showWorkspace(false);
+      } catch (error) {
+        responseStatus.textContent = "Request failed";
+        responseStatus.className = "status fail";
+        responseBody.textContent = error.message || "Could not run the endpoint.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    function canonical(value) {
+      if (Array.isArray(value)) return value.map(canonical);
+      if (value && typeof value === "object") {
+        return Object.keys(value).sort().reduce((result, key) => {
+          result[key] = canonical(value[key]);
+          return result;
+        }, {});
+      }
+      return value;
+    }
+
+    async function restoreSession() {
+      try {
+        const response = await request("/api/session");
+        const data = await response.json();
+        if (!data.authenticated) {
+          showWorkspace(false);
+          return;
+        }
+        await enterWorkspace(data);
+      } catch {
+        showWorkspace(false);
+      }
+    }
+
+    restoreSession();
+  </script>
+</body>
+</html>
