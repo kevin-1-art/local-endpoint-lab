@@ -4,9 +4,30 @@ A Windows desktop app for logging in, running configured HTTP endpoints, and man
 
 ## Install from GitHub
 
-Download `EndpointLab-Setup.exe` from the latest GitHub Release, run it, and use the **Endpoint Lab** shortcut.
+### Windows
 
-The installer installs the app under the current user's Programs directory and does not require administrator access.
+Download `EndpointLab-Setup.exe` from the latest GitHub Release and run it. The installer needs no administrator access.
+
+### macOS
+
+Download `EndpointLab-macOS.tar.gz`, extract it, and move `EndpointLab.app` to Applications.
+
+Or, with GitHub CLI authenticated:
+
+```sh
+sh install.sh
+```
+
+### Linux
+
+Download `EndpointLab-Linux.tar.gz`, extract it, and run `EndpointLab`.
+
+Or:
+
+```sh
+sh install.sh
+~/.local-endpoint-lab/EndpointLab
+```
 
 ## Login
 
