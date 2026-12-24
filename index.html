@@ -141,6 +141,17 @@
     }
     .error { color: var(--danger); font-size: 13px; margin-top: 10px; min-height: 18px; }
     .success { color: var(--success); }
+    .hosting-notice {
+      margin-top: 18px;
+      padding: 14px;
+      border: 1px solid #f1d8a8;
+      border-radius: 12px;
+      background: #fffaf0;
+      color: #745313;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .hosting-notice a { color: #4f4fb3; font-weight: 750; }
     .hint {
       margin-top: 12px;
       padding: 11px 13px;
@@ -219,6 +230,11 @@
         <button style="width:100%;margin-top:18px" id="loginButton" type="submit">Sign in</button>
         <div class="error" id="loginError" role="alert"></div>
       </form>
+      <div class="hosting-notice" id="staticHostingNotice" style="display:none" role="status">
+        This is the static GitHub Pages preview. Sign-in and endpoint requests need the Endpoint Lab server.
+        Install and run the app on this machine, then open <code>http://127.0.0.1:8765</code>.
+        <a href="https://github.com/kevin-1-art/local-endpoint-lab/releases/latest">Get the installer</a>.
+      </div>
     </section>
 
     <main class="workspace" id="workspace">
@@ -465,7 +481,14 @@
     }
 
     async function request(url, options) {
-      return fetch(url, { credentials: "same-origin", ...options });
+      const response = await fetch(url, { credentials: "same-origin", ...options });
+      const contentType = response.headers.get("Content-Type") || "";
+      if (contentType.includes("text/html") && url.startsWith("/api/")) {
+        throw new Error(
+          "This is the static GitHub Pages preview. Install and run Endpoint Lab locally to sign in and use endpoints."
+        );
+      }
+      return response;
     }
 
     function selectedEndpoint() {
@@ -1105,6 +1128,12 @@
     }
 
     async function restoreSession() {
+      if (window.location.hostname.endsWith(".github.io")) {
+        document.getElementById("loginForm").style.display = "none";
+        document.getElementById("staticHostingNotice").style.display = "block";
+        showWorkspace(false);
+        return;
+      }
       try {
         const response = await request("/api/session");
         const data = await response.json();
