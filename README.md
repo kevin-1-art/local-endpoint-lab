@@ -60,6 +60,19 @@ python server.py
 
 Open `http://127.0.0.1:8765`.
 
+## Render test deployment
+
+The repository includes a Render Blueprint in `render.yaml`. In Render, create a
+new Blueprint Instance from this GitHub repository and set `LOCAL_APP_USERNAME`
+and `LOCAL_APP_PASSWORD` when prompted. Use a unique admin username and a
+password of at least 12 characters; do not use the local `demo` credentials.
+
+The free Render plan is suitable for a temporary test only. Its filesystem is
+ephemeral, so endpoint configuration and viewer accounts created in the app can
+be lost when the service restarts, sleeps, or is redeployed. The repository's
+initial `endpoints.json` is empty. The free instance may also sleep when idle.
+Use persistent storage before relying on saved configuration or accounts.
+
 ## Create a release
 
 Publish a version tag to build and attach the Windows installer:

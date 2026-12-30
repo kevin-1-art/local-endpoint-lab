@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: local-endpoint-lab
+    runtime: python
+    plan: free
+    buildCommand: python -m py_compile server.py
+    startCommand: python server.py
+    healthCheckPath: /
+    envVars:
+      - key: LOCAL_APP_USERNAME
+        sync: false
+      - key: LOCAL_APP_PASSWORD
+        sync: false
+      - key: LOCAL_APP_SECURE_COOKIE
+        value: "true"

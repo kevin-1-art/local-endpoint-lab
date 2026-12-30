@@ -17,10 +17,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 
-HOST = "127.0.0.1"
-PORT = int(os.environ.get("LOCAL_APP_PORT", "8765"))
+IS_RENDER = os.environ.get("RENDER", "").lower() == "true"
+HOST = os.environ.get("LOCAL_APP_HOST", "0.0.0.0" if IS_RENDER else "127.0.0.1")
+PORT = int(os.environ.get("LOCAL_APP_PORT", os.environ.get("PORT", "8765")))
 USERNAME = os.environ.get("LOCAL_APP_USERNAME", "demo")
 PASSWORD = os.environ.get("LOCAL_APP_PASSWORD", "demo")
+SECURE_COOKIE = os.environ.get("LOCAL_APP_SECURE_COOKIE", "").lower() == "true"
 SESSION_COOKIE = "local_endpoint_session"
 SESSIONS = {}
 SOURCE_DIR = Path(__file__).resolve().parent
@@ -63,6 +65,16 @@ USERS_LOCK = threading.RLock()
 SESSION_LOCK = threading.RLock()
 PASSWORD_ITERATIONS = 300000
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{3,32}$")
+
+if IS_RENDER and (
+    not USERNAME_PATTERN.fullmatch(USERNAME)
+    or USERNAME.casefold() == "demo"
+    or PASSWORD == "demo"
+    or len(PASSWORD) < 12
+):
+    raise RuntimeError(
+        "Render requires a non-demo admin username and a password of at least 12 characters"
+    )
 
 DEFAULT_ENDPOINTS = [
     {
@@ -630,7 +642,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 "username": identity["username"],
                 "role": identity["role"],
             }, {
-                "Set-Cookie": "%s=%s; HttpOnly; SameSite=Strict; Path=/" % (SESSION_COOKIE, token)
+                "Set-Cookie": "%s=%s; HttpOnly; SameSite=Strict; Path=/%s" % (
+                    SESSION_COOKIE, token, "; Secure" if SECURE_COOKIE else ""
+                )
             })
             return
         if path == "/api/logout" and method == "POST":
@@ -639,7 +653,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 with SESSION_LOCK:
                     SESSIONS.pop(token, None)
             self.send_json(200, {"authenticated": False}, {
-                "Set-Cookie": "%s=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" % SESSION_COOKIE
+                "Set-Cookie": "%s=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0%s" % (
+                    SESSION_COOKIE, "; Secure" if SECURE_COOKIE else ""
+                )
             })
             return
         if path == "/api/admin/endpoints" and method == "PUT":
@@ -747,8 +763,9 @@ class AppHandler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     url = "http://%s:%s" % (HOST, PORT)
     print("Local Endpoint App: %s" % url)
-    threading.Thread(
-        target=lambda: (threading.Event().wait(0.5), webbrowser.open(url)),
-        daemon=True,
-    ).start()
+    if not IS_RENDER:
+        threading.Thread(
+            target=lambda: (threading.Event().wait(0.5), webbrowser.open(url)),
+            daemon=True,
+        ).start()
     ThreadingHTTPServer((HOST, PORT), AppHandler).serve_forever()
